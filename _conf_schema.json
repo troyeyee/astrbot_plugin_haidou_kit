@@ -1,0 +1,186 @@
+{
+  "Basic": {
+    "description": "1. 基础设置",
+    "type": "object",
+    "items": {
+      "bot_name": {
+        "description": "图片底部显示的机器人名称",
+        "type": "string",
+        "default": "海斗工具箱"
+      }
+    }
+  },
+  "Query": {
+    "description": "2. 查询设置",
+    "type": "object",
+    "items": {
+      "default_matches": {
+        "description": "图片默认展示场次",
+        "type": "int",
+        "default": 5,
+        "minimum": 1,
+        "maximum": 20
+      },
+      "max_matches": {
+        "description": "图片最大展示场次",
+        "type": "int",
+        "default": 20,
+        "minimum": 1,
+        "maximum": 20
+      },
+      "stats_matches": {
+        "description": "统计样本场次（表现统计按此计算）",
+        "type": "int",
+        "default": 20,
+        "minimum": 1,
+        "maximum": 20
+      },
+      "cooldown_seconds": {
+        "description": "同一用户查询冷却（秒）",
+        "type": "int",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 120
+      },
+      "cache_ttl_seconds": {
+        "description": "玩家数据缓存时间（秒）",
+        "type": "int",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 600
+      },
+      "stale_cache_ttl_seconds": {
+        "description": "过期数据可先返回并后台刷新的时长（秒）",
+        "type": "int",
+        "hint": "数据过期但未超过这个时长时，先用旧数据立即回复并在后台刷新；设为 0 关闭。查询末尾加「刷新」可跳过缓存强制拉取。",
+        "default": 600,
+        "minimum": 0,
+        "maximum": 3600
+      },
+      "passive_trigger": {
+        "description": "允许群聊关键词触发（隐藏分 名称#Tag）",
+        "type": "bool",
+        "default": true
+      },
+      "bind_enabled": {
+        "description": "允许绑定默认账号",
+        "type": "bool",
+        "default": true
+      }
+    }
+  },
+  "Render": {
+    "description": "3. 渲染设置",
+    "type": "object",
+    "items": {
+      "device_scale_factor_level": {
+        "description": "图片清晰度",
+        "type": "string",
+        "hint": "normal 渲染更快、图片更小；需要更清晰可改 high 或 ultra。",
+        "default": "normal",
+        "options": ["normal", "high", "ultra"]
+      },
+      "icon_mode": {
+        "description": "图标加载方式",
+        "type": "string",
+        "hint": "base64 由插件下载图标并本地缓存后内联，避免远程渲染浏览器每次拉取大量图标；url 则交给渲染端抓取。",
+        "default": "base64",
+        "options": ["url", "base64"]
+      },
+      "render_quality": {
+        "description": "输出 JPEG 质量",
+        "type": "int",
+        "default": 80,
+        "minimum": 40,
+        "maximum": 95
+      },
+      "render_cache_ttl_seconds": {
+        "description": "渲染图片缓存保留时间（秒）",
+        "type": "int",
+        "hint": "按报表内容 hash 缓存渲染结果，数据未变化时直接复用图片；过期文件自动清理。",
+        "default": 604800,
+        "minimum": 0,
+        "maximum": 2592000
+      }
+    }
+  },
+  "Features": {
+    "description": "4. 功能开关",
+    "type": "object",
+    "items": {
+      "enable_llm_tool": {
+        "description": "允许 LLM 调用海斗查询工具",
+        "type": "bool",
+        "default": true
+      }
+    }
+  },
+  "DataSource": {
+    "description": "5. 数据源",
+    "type": "object",
+    "items": {
+      "api_base": {
+        "description": "评分接口地址",
+        "type": "string",
+        "default": "https://api.aramkit.cn"
+      },
+      "data_base": {
+        "description": "静态数据地址",
+        "type": "string",
+        "default": "https://data.aramkit.cn"
+      },
+      "site_base": {
+        "description": "版本发现页面地址",
+        "type": "string",
+        "default": "https://aramkit.cn"
+      },
+      "request_timeout": {
+        "description": "请求超时（秒）",
+        "type": "int",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 60
+      },
+      "max_concurrency": {
+        "description": "最大并发请求数",
+        "type": "int",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 10
+      },
+      "proxy": {
+        "description": "可选 HTTP 代理，例如 http://127.0.0.1:7890",
+        "type": "string",
+        "default": ""
+      }
+    }
+  },
+  "Tier": {
+    "description": "6. 表现分等级",
+    "type": "object",
+    "items": {
+      "thresholds": {
+        "description": "各等级最低表现分",
+        "type": "object",
+        "items": {
+          "S": {"description": "S 最低分", "type": "int", "default": 90},
+          "A": {"description": "A 最低分", "type": "int", "default": 80},
+          "B": {"description": "B 最低分", "type": "int", "default": 60},
+          "C": {"description": "C 最低分", "type": "int", "default": 50},
+          "D": {"description": "D 最低分", "type": "int", "default": 0}
+        }
+      },
+      "labels": {
+        "description": "各等级称号",
+        "type": "object",
+        "items": {
+          "S": {"description": "S 称号", "type": "string", "default": "赤兔马"},
+          "A": {"description": "A 称号", "type": "string", "default": "汗血宝马"},
+          "B": {"description": "B 称号", "type": "string", "default": "上等马"},
+          "C": {"description": "C 称号", "type": "string", "default": "中等马"},
+          "D": {"description": "D 称号", "type": "string", "default": "下等马"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+name: astrbot_plugin_haidou_kit
+display_name: 海斗工具箱
+short_desc: 海克斯大乱斗隐藏分、战绩长图、英雄与海克斯适配。
+desc: 英雄联盟海克斯大乱斗隐藏分查询、近期战绩图片、英雄与海克斯适配、出装加点与排行榜。
+help: |
+  所有指令支持带或不带前导 `/`；中文前缀 海斗/海克斯，英文前缀 hex/hd。
+
+  玩家查分 / Player:
+  - /海斗 名称#Tag [5|10|20]    /hex name#tag [5|10|20]
+  - /海克斯 名称#Tag
+  - /海克斯绑定 名称#Tag        /hex bind name#tag
+  - /海克斯解绑                 /hex unbind
+  - 绑定按「平台+群聊+成员」隔离；无参数时用绑定账号
+  - 群聊也可发：隐藏分 名称#Tag；只发“隐藏分”用当前群绑定
+
+  英雄与海克斯 / Champion & Augment:
+  - /海斗英雄 阿狸               /hex hero 阿狸
+  - /海斗海克斯 泰坦的坚决        /hex augment 泰坦的坚决
+  - /海斗排行 英雄|海克斯|装备 [S/A/B] [页码]
+  - /hex rank champion|augment|item [S/A/B] [page]
+  - /海斗版本 /海克斯版本 /hex version
+  - /hexhelp /海克斯帮助 /海斗帮助
+
+  示例：/海斗 DemoPlayer#00001 5
+  数据来源：ARAMKit（非官方数据，仅供参考）。
+version: 0.1.0
+author: troyeyee
+repo: https://github.com/troyeyee/astrbot_plugin_haidou_kit
+tags:
+  - 英雄联盟
+  - 海克斯大乱斗
+  - 隐藏分
+  - 战绩查询
+support_platforms:
+  - aiocqhttp
+  - qq_official
+astrbot_version: ">=4.9.2,<5"
