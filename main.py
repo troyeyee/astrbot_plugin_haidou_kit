@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, MessageChain, filter
 from astrbot.api.message_components import Image, Plain
 from astrbot.api.star import Context, Star, StarTools
@@ -183,7 +184,7 @@ class HaidouKitPlugin(Star):
             self.client,
             Path(__file__).parent,
             self.data_dir / "tmp",
-            self.logger,
+            logger,
             device_scale_factor_level=scale,
             icon_mode=str(self._cfg("Render", "icon_mode", "base64") or "base64"),
             render_cache_dir=self.data_dir / "cache" / "render",
@@ -345,8 +346,7 @@ class HaidouKitPlugin(Star):
         parsed = parse_riot_id(value)
         if parsed is None:
             return (
-                "玩家 ID 格式不正确，请使用 名称#Tag，例如：\n"
-                "/海克斯 DemoPlayer#00001"
+                "玩家 ID 格式不正确，请使用 名称#Tag，例如：\n/海克斯 DemoPlayer#00001"
             )
         return parsed[0], parsed[1], count
 

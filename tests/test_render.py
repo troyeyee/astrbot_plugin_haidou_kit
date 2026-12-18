@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
+from astrbot.api import logger
 from helpers import PLUGIN_DIR
 from render import CardRenderer
 
@@ -12,7 +12,7 @@ def make_renderer(tmp_path: Path, scale: str) -> CardRenderer:
         None,  # type: ignore[arg-type]
         PLUGIN_DIR,
         tmp_path / scale,
-        logging.getLogger("test"),
+        logger,
         device_scale_factor_level=scale,
     )
 

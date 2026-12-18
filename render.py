@@ -6,10 +6,11 @@ import asyncio
 import base64
 import hashlib
 import json
-import logging
 import time
 from pathlib import Path
 from typing import Any
+
+from astrbot.api import logger as astrbot_logger
 
 try:  # package import inside AstrBot
     from .aramkit import AramKitClient
@@ -46,7 +47,7 @@ class CardRenderer:
         client: AramKitClient,
         template_dir: Path,
         tmp_dir: Path,
-        logger: logging.Logger,
+        logger: Any = None,
         *,
         device_scale_factor_level: str = "high",
         icon_mode: str = "url",
@@ -59,7 +60,7 @@ class CardRenderer:
         self.template_dir = template_dir
         self.tmp_dir = tmp_dir
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
-        self.logger = logger
+        self.logger = logger or astrbot_logger
         scale = str(device_scale_factor_level or "normal").strip().lower()
         if scale in ("low", "medium"):
             scale = "normal"
