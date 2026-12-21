@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from aramkit import parse_riot_id
+from aramkit import parse_riot_id, solve_web_rating_challenge
 from helpers import LABELS, THRESHOLDS, load_player_report
 from report import grade_for
 
@@ -99,3 +99,7 @@ def test_player_header() -> None:
     assert player["performance_text"] == "61/100"
     assert player["grade"]["letter"] == "B"
     assert player["tags"] == ["表现平稳"]
+
+
+def test_web_rating_pow_vector() -> None:
+    assert solve_web_rating_challenge("DemoPlayer", "00001", 29963960) == 758

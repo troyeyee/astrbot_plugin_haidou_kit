@@ -24,6 +24,8 @@ RESOURCE_VERSION_RE = re.compile(r"resources/(\d+\.\d+-[a-f0-9]+)")
 COMMUNITY_DRAGON_BASE = (
     "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default"
 )
+WEB_RATING_SALT = "aramkit-web-rating-v1"
+WEB_RATING_BITS = 12
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -99,6 +101,32 @@ class TTLCache:
             pass
 
 
+def solve_web_rating_challenge(game_name: str, tag_line: str, bucket: int) -> int:
+    """Solve ARAMKit's ``/web/rating`` proof-of-work challenge.
+
+    Args:
+        game_name: Riot ID display name.
+        tag_line: Riot ID tag line.
+        bucket: Minute bucket computed as ``int(time.time() // 60)``.
+
+    Returns:
+        The smallest nonce whose SHA-256 has the required leading zero bits.
+    """
+    prefix = hashlib.sha256(
+        f"{WEB_RATING_SALT}\n{game_name}\n{tag_line}\n{bucket}".encode("utf-8")
+    ).hexdigest()[:32]
+    full_bytes, remaining_bits = divmod(WEB_RATING_BITS, 8)
+    mask = (0xFF << (8 - remaining_bits)) & 0xFF if remaining_bits else 0
+    nonce = 0
+    while True:
+        digest = hashlib.sha256(f"{prefix}:{nonce}".encode("ascii")).digest()
+        if all(byte == 0 for byte in digest[:full_bytes]) and (
+            not remaining_bits or (digest[full_bytes] & mask) == 0
+        ):
+            return nonce
+        nonce += 1
+
+
 class AramKitClient:
     """Async client for the rating API and versioned static data."""
 
@@ -162,6 +190,7 @@ class AramKitClient:
                 headers={
                     "User-Agent": USER_AGENT,
                     "Referer": f"{self.site_base}/",
+                    "Origin": self.site_base,
                     "Accept": "application/json, text/html;q=0.9, */*;q=0.8",
                 },
             )
@@ -330,6 +359,43 @@ class AramKitClient:
             url = f"{self.data_base}/data/{data_version}/stats/all/{path}"
             return await self._request_json(url, ttl=ttl)
 
+    async def _fetch_web_rating(
+        self,
+        game_name: str,
+        tag_line: str,
+        *,
+        ttl: float,
+        cache_key: str,
+    ) -> dict[str, Any]:
+        """Fetch rating data through ARAMKit's proof-of-work web endpoint."""
+        now_bucket = int(time.time() // 60)
+        last_error: AramKitError | None = None
+        for bucket in (now_bucket, now_bucket - 1, now_bucket + 1):
+            nonce = solve_web_rating_challenge(game_name, tag_line, bucket)
+            try:
+                data = await self._request_json(
+                    f"{self.api_base}/web/rating",
+                    params={
+                        "gameName": game_name,
+                        "tagLine": tag_line,
+                        "bucket": str(bucket),
+                        "nonce": str(nonce),
+                    },
+                    ttl=ttl,
+                    cache_key=cache_key,
+                )
+            except AramKitError as exc:
+                if exc.code in (400, 404):
+                    raise
+                last_error = exc
+                continue
+            if not isinstance(data, dict) or "matches" not in data:
+                raise AramKitError("数据源返回的玩家数据格式异常")
+            return data
+        if last_error is not None:
+            raise last_error
+        raise AramKitError("数据源请求校验失败，请稍后重试")
+
     async def get_rating(
         self,
         game_name: str,
@@ -338,7 +404,7 @@ class AramKitClient:
         force: bool = False,
     ) -> dict[str, Any]:
         """Fetch a player's rating and recent matches."""
-        key = f"rating:{game_name.lower()}#{tag_line}"
+        key = f"rating:web:{game_name.lower()}#{tag_line}"
         if force:
             self._cache.invalidate(key)
         else:
@@ -353,20 +419,12 @@ class AramKitClient:
 
                         async def refresh() -> None:
                             try:
-                                fresh = await self._request_json(
-                                    f"{self.api_base}/rating",
-                                    params={
-                                        "gameName": game_name,
-                                        "tagLine": tag_line,
-                                    },
+                                await self._fetch_web_rating(
+                                    game_name,
+                                    tag_line,
                                     ttl=self.rating_ttl,
                                     cache_key=key,
                                 )
-                                if (
-                                    not isinstance(fresh, dict)
-                                    or "matches" not in fresh
-                                ):
-                                    self._cache.invalidate(key)
                             except Exception:
                                 pass
                             finally:
@@ -374,15 +432,12 @@ class AramKitClient:
 
                         self._rating_refresh_tasks[key] = asyncio.create_task(refresh())
                     return stale
-        data = await self._request_json(
-            f"{self.api_base}/rating",
-            params={"gameName": game_name, "tagLine": tag_line},
+        return await self._fetch_web_rating(
+            game_name,
+            tag_line,
             ttl=self.rating_ttl,
             cache_key=key,
         )
-        if not isinstance(data, dict) or "matches" not in data:
-            raise AramKitError("数据源返回的玩家数据格式异常")
-        return data
 
     async def get_resource(self, name: str) -> dict[str, Any]:
         _, resource_version = await self.get_versions()
