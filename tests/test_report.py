@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from aramkit import parse_riot_id, solve_web_rating_challenge
+from aramkit import AramKitClient, parse_riot_id, solve_web_rating_challenge
 from helpers import LABELS, THRESHOLDS, load_player_report
 from report import grade_for
 
@@ -103,3 +103,15 @@ def test_player_header() -> None:
 
 def test_web_rating_pow_vector() -> None:
     assert solve_web_rating_challenge("DemoPlayer", "00001", 29963960) == 758
+
+
+def test_decode_body_encodings() -> None:
+    import gzip
+
+    import zstandard
+
+    payload = '{"1":{"name":"test"}}'.encode()
+    assert AramKitClient._decode_body(payload, None) == payload
+    assert AramKitClient._decode_body(gzip.compress(payload), "gzip") == payload
+    compressed = zstandard.ZstdCompressor().compress(payload)
+    assert AramKitClient._decode_body(compressed, "zstd") == payload

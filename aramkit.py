@@ -8,10 +8,12 @@ needs to be handled here.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import hashlib
 import json
 import re
 import time
+import zlib
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -187,6 +189,7 @@ class AramKitClient:
             self._session = aiohttp.ClientSession(
                 connector=connector,
                 timeout=timeout,
+                auto_decompress=False,
                 headers={
                     "User-Agent": USER_AGENT,
                     "Referer": f"{self.site_base}/",
@@ -195,6 +198,40 @@ class AramKitClient:
                 },
             )
         return self._session
+
+    @staticmethod
+    def _decode_body(raw: bytes, encoding: str | None) -> bytes:
+        """Decode compressed HTTP bodies without relying on aiohttp's zstd support."""
+        value = (encoding or "").strip().lower()
+        if not value or value == "identity":
+            return raw
+        for item in reversed([part.strip() for part in value.split(",") if part.strip()]):
+            if item in ("gzip", "x-gzip"):
+                raw = gzip.decompress(raw)
+            elif item == "deflate":
+                try:
+                    raw = zlib.decompress(raw)
+                except zlib.error:
+                    raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+            elif item == "br":
+                try:
+                    import brotli
+                except ImportError as exc:
+                    raise AramKitError(
+                        "数据源使用了 br 压缩，但缺少 brotli 依赖"
+                    ) from exc
+                raw = brotli.decompress(raw)
+            elif item == "zstd":
+                try:
+                    import zstandard
+                except ImportError as exc:
+                    raise AramKitError(
+                        "数据源使用了 zstd 压缩，请安装 zstandard 依赖"
+                    ) from exc
+                raw = zstandard.ZstdDecompressor().decompress(
+                    raw, max_output_size=64 * 1024 * 1024
+                )
+        return raw
 
     async def close(self) -> None:
         for task in list(self._rating_refresh_tasks.values()):
@@ -233,7 +270,11 @@ class AramKitClient:
                         params=params,
                         proxy=self.proxy,
                     ) as response:
-                        text = await response.text()
+                        raw = await response.read()
+                        decoded = self._decode_body(
+                            raw, response.headers.get("Content-Encoding")
+                        )
+                        text = decoded.decode("utf-8", errors="replace")
                         try:
                             payload = json.loads(text)
                         except ValueError:
@@ -288,7 +329,11 @@ class AramKitClient:
                             raise AramKitError(
                                 f"数据源请求失败（HTTP {response.status}）"
                             )
-                        return await response.text()
+                        raw = await response.read()
+                        decoded = self._decode_body(
+                            raw, response.headers.get("Content-Encoding")
+                        )
+                        return decoded.decode("utf-8", errors="replace")
             except AramKitError:
                 raise
             except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
@@ -540,8 +585,11 @@ class AramKitClient:
                 ) as response:
                     if response.status != 200:
                         return None
-                    content = await response.read()
-        except (aiohttp.ClientError, asyncio.TimeoutError):
+                    raw = await response.read()
+                    content = self._decode_body(
+                        raw, response.headers.get("Content-Encoding")
+                    )
+        except (aiohttp.ClientError, asyncio.TimeoutError, AramKitError):
             return None
 
         if not content or len(content) > 2_000_000:
